@@ -1,4 +1,4 @@
-# Product Service
+# Docker, Postman y Django: Product Service
 
 API REST de productos con Django REST Framework y PostgreSQL 15. La aplicación y
 la base de datos se ejecutan en servicios separados; PostgreSQL solo está
@@ -7,14 +7,17 @@ conectado a la red interna de Docker y sus datos persisten en un volumen.
 ## Requisitos
 
 - Docker Desktop con Docker Compose v2.
+- Postman para probar los endpoints (opcional).
 - Git (opcional, para versionar el proyecto).
 
 ## Configuración y despliegue local
 
-Desde esta carpeta, crea el archivo de entorno local a partir de la plantilla:
+Este README está en la raíz del repositorio. En PowerShell, entra primero en
+la carpeta del proyecto:
 
 ```powershell
-Copy-Item .env.example .env
+Set-Location .\product_service
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 Edita `.env` y sustituye tanto `DJANGO_SECRET_KEY` como
