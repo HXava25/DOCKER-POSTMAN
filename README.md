@@ -151,14 +151,42 @@ docker compose down --volumes
 
 ## Arquitectura
 
-```text
-Host (localhost:8000)
-       |
-   web (Gunicorn, no-root; frontend + backend)
-                               | backend interna
-   db (PostgreSQL 15) ---- volumen postgres_data
+```mermaid
+flowchart LR
+    client["Postman / curl<br/>localhost:8000"] -->|"HTTP :8000"| web["web<br/>Django REST + Gunicorn"]
+    web -->|"SQL :5432"| db[("PostgreSQL 15")]
+    migrate["migrate<br/>ejecución única"] -->|"aplica migraciones"| db
+    db --> volume[("postgres_data<br/>volumen persistente")]
+    web -.->|"conectada"| frontend["frontend<br/>red bridge"]
+    web -.->|"conectada"| backend["backend<br/>red interna"]
+    migrate -.->|"conectado"| backend
+    db -.->|"conectado"| backend
+```
 
-   migrate (una ejecución antes de web) ----+
+`web` usa `frontend` para publicar la API solo en el host local y `backend`
+para hablar con PostgreSQL. La base de datos y el servicio de migraciones solo
+usan `backend`; la base de datos no publica un puerto al host.
+
+## Flujo de una petición
+
+Este diagrama muestra qué ocurre al comprobar `/health/`. Para los endpoints
+de productos, Django REST Framework también valida y serializa los datos antes
+de devolverlos como JSON.
+
+```mermaid
+sequenceDiagram
+    actor Cliente as Postman / curl
+    participant Web as Gunicorn + Django
+    participant DB as PostgreSQL
+    Cliente->>Web: GET /health/
+    Web->>DB: SELECT 1
+    alt Base de datos disponible
+        DB-->>Web: Resultado 1
+        Web-->>Cliente: 200 JSON status ok
+    else Base de datos no disponible
+        DB--xWeb: Error de conexión
+        Web-->>Cliente: 503 JSON status unhealthy
+    end
 ```
 
 La imagen Docker tiene etapas builder/runtime, instala dependencias desde
@@ -183,5 +211,6 @@ cargan desde `.env`; `.env.example` contiene solo valores de muestra.
 
 Captura los resultados de `docker compose ps`, la respuesta JSON de
 `/health/`, la prueba de `/api/products/` en Postman/Insomnia, `docker stats` y
-`docker compose logs web`. Para mostrar el escalado, captura también la salida
-de `docker compose up --scale web=2`.
+`docker compose logs web`. Esta configuración publica `web` en el puerto fijo
+`8000`, por lo que no admite `docker compose up --scale web=2` sin añadir un
+proxy inverso o cambiar la publicación de puertos.
